@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   ArrowLeft,
   Bed,
@@ -23,10 +24,12 @@ import {
   Wind,
   Car,
   CalendarIcon,
-  CheckCircle2
+  CheckCircle2,
+  AlertCircle
 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { ru } from "date-fns/locale";
+import ReviewCard from "../components/reviews/ReviewCard"; // Added import
 
 const amenityIcons = {
   "Wi-Fi": Wifi,
@@ -44,9 +47,6 @@ export default function ApartmentDetails() {
   const [checkIn, setCheckIn] = useState(null);
   const [checkOut, setCheckOut] = useState(null);
   const [guests, setGuests] = useState(1);
-  const [guestName, setGuestName] = useState("");
-  const [guestEmail, setGuestEmail] = useState("");
-  const [guestPhone, setGuestPhone] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
 
   const { data: apartment, isLoading } = useQuery({
@@ -56,6 +56,21 @@ export default function ApartmentDetails() {
       return apartments[0];
     },
     enabled: !!apartmentId,
+  });
+
+  const { data: user } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me(),
+  });
+
+  // Added reviews query
+  const { data: reviews, isLoading: reviewsLoading } = useQuery({
+    queryKey: ['reviews', apartmentId],
+    queryFn: async () => {
+      return await base44.entities.Review.filter({ apartment_id: apartmentId });
+    },
+    enabled: !!apartmentId,
+    initialData: [],
   });
 
   const createBookingMutation = useMutation({
@@ -82,13 +97,15 @@ export default function ApartmentDetails() {
       check_out: format(checkOut, 'yyyy-MM-dd'),
       guests,
       total_price: calculateTotalPrice(),
-      guest_name: guestName,
-      guest_email: guestEmail,
-      guest_phone: guestPhone,
       special_requests: specialRequests,
       status: "pending"
     });
   };
+
+  // Added averageRating calculation
+  const averageRating = reviews.length > 0
+    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+    : 0;
 
   if (isLoading) {
     return (
@@ -116,6 +133,7 @@ export default function ApartmentDetails() {
   }
 
   const nights = checkIn && checkOut ? differenceInDays(new Date(checkOut), new Date(checkIn)) : 0;
+  const isProfileIncomplete = !user?.phone || !user?.profile_completed;
 
   return (
     <div className="min-h-screen p-4 md:p-8">
@@ -131,9 +149,8 @@ export default function ApartmentDetails() {
 
         <div className="grid lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
-            {/* Image */}
             <div className="relative h-96 rounded-2xl overflow-hidden shadow-2xl">
-              <img
+             <img
                 src={apartment.image_filename 
                   ? `/images/apartments/${apartment.image_filename}` 
                   : "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800"}
@@ -153,7 +170,6 @@ export default function ApartmentDetails() {
               )}
             </div>
 
-            {/* Details */}
             <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-lg">
               <CardContent className="p-8">
                 <h1 className="text-3xl md:text-4xl font-bold text-slate-900 mb-4">
@@ -207,9 +223,30 @@ export default function ApartmentDetails() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Added Reviews section */}
+            {reviews.length > 0 && (
+              <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-lg">
+                <CardContent className="p-8">
+                  <div className="flex items-center gap-4 mb-6">
+                    <h2 className="text-2xl font-bold text-slate-900">Отзывы</h2>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-5 h-5 text-amber-500" />
+                      <span className="text-xl font-bold text-slate-900">{averageRating}</span>
+                      <span className="text-slate-600">({reviews.length} отзывов)</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    {reviews.map((review) => (
+                      <ReviewCard key={review.id} review={review} />
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
-          {/* Booking Form */}
           <div className="lg:col-span-1">
             <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-2xl sticky top-4">
               <CardContent className="p-6">
@@ -219,6 +256,22 @@ export default function ApartmentDetails() {
                   </div>
                   <div className="text-slate-600">за ночь</div>
                 </div>
+
+                {isProfileIncomplete && (
+                  <Alert className="mb-6 bg-amber-50 border-amber-200">
+                    <AlertCircle className="h-4 w-4 text-amber-600" />
+                    <AlertDescription className="text-amber-800 text-sm">
+                      Заполните профиль для быстрого бронирования
+                      <Button 
+                        variant="link" 
+                        className="text-amber-800 underline p-0 h-auto ml-1"
+                        onClick={() => navigate(createPageUrl("Profile"))}
+                      >
+                        Перейти в профиль
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
+                )}
 
                 <form onSubmit={handleBooking} className="space-y-4">
                   <div>
@@ -274,43 +327,13 @@ export default function ApartmentDetails() {
                   </div>
 
                   <div>
-                    <Label htmlFor="name" className="font-semibold mb-2 block">Ваше имя</Label>
-                    <Input
-                      id="name"
-                      value={guestName}
-                      onChange={(e) => setGuestName(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="email" className="font-semibold mb-2 block">Email</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      value={guestEmail}
-                      onChange={(e) => setGuestEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="phone" className="font-semibold mb-2 block">Телефон</Label>
-                    <Input
-                      id="phone"
-                      value={guestPhone}
-                      onChange={(e) => setGuestPhone(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div>
                     <Label htmlFor="requests" className="font-semibold mb-2 block">Особые пожелания</Label>
                     <Textarea
                       id="requests"
                       value={specialRequests}
                       onChange={(e) => setSpecialRequests(e.target.value)}
                       rows={3}
+                      placeholder="Расскажите о ваших пожеланиях..."
                     />
                   </div>
 
@@ -334,7 +357,7 @@ export default function ApartmentDetails() {
                   <Button
                     type="submit"
                     className="w-full bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-semibold py-6 text-lg shadow-lg shadow-indigo-500/30"
-                    disabled={!checkIn || !checkOut || !apartment.is_available || createBookingMutation.isPending}
+                    disabled={!checkIn || !checkOut || !apartment.is_available || createBookingMutation.isPending || isProfileIncomplete}
                   >
                     {createBookingMutation.isPending ? "Бронируем..." : "Забронировать"}
                   </Button>

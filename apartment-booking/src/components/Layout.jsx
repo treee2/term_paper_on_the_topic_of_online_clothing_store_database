@@ -1,3 +1,4 @@
+
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -66,6 +67,8 @@ export default function Layout({ children, currentPageName }) {
     base44.auth.logout();
   };
 
+  const isAdmin = user?.role === 'admin';
+
   return (
     <SidebarProvider>
       <style>{`
@@ -84,7 +87,7 @@ export default function Layout({ children, currentPageName }) {
                 <Building2 className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h2 className="font-bold text-slate-900 text-lg">LuxStay</h2>
+                <h2 className="font-bold text-slate-900 text-lg">Megamon</h2>
                 <p className="text-xs text-slate-500 font-medium">Премиум квартиры</p>
               </div>
             </Link>
@@ -109,6 +112,22 @@ export default function Layout({ children, currentPageName }) {
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
+                  
+                  {isAdmin && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton 
+                        asChild 
+                        className={`hover:bg-purple-50 hover:text-purple-700 transition-all duration-200 rounded-xl mb-1 ${
+                          location.pathname === createPageUrl("Moderation") ? 'bg-purple-50 text-purple-700 shadow-sm' : ''
+                        }`}
+                      >
+                        <Link to={createPageUrl("Moderation")} className="flex items-center gap-3 px-4 py-3">
+                          <Settings className="w-5 h-5" />
+                          <span className="font-medium">Модерация</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -155,7 +174,7 @@ export default function Layout({ children, currentPageName }) {
           <header className="bg-white/80 backdrop-blur-xl border-b border-slate-200/60 px-6 py-4 md:hidden sticky top-0 z-10">
             <div className="flex items-center gap-4">
               <SidebarTrigger className="hover:bg-slate-100 p-2 rounded-lg transition-colors duration-200" />
-              <h1 className="text-xl font-bold text-slate-900">LuxStay</h1>
+              <h1 className="text-xl font-bold text-slate-900">Megamon</h1>
             </div>
           </header>
 

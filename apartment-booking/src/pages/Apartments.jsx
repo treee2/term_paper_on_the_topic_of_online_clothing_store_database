@@ -16,8 +16,14 @@ export default function Apartments() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState({
-    maxPrice: 15000,
-    bedrooms: "all"
+    city: "all",
+    checkIn: null,
+    checkOut: null,
+    guests: null,
+    minPrice: 0,
+    maxPrice: 30000,
+    bedrooms: "all",
+    amenities: []
   });
 
   const { data: apartments, isLoading } = useQuery({
@@ -26,14 +32,27 @@ export default function Apartments() {
     initialData: [],
   });
 
+  const cities = [...new Set(apartments.map(apt => apt.city).filter(Boolean))];
+
   const filteredApartments = apartments.filter(apt => {
     const matchesSearch = apt.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         apt.description?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesPrice = apt.price_per_night <= (filters.maxPrice || Infinity);
+                         apt.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         apt.address?.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesCity = filters.city === "all" || apt.city === filters.city;
+    
+    const matchesPrice = apt.price_per_night >= (filters.minPrice || 0) && 
+                        apt.price_per_night <= (filters.maxPrice || Infinity);
+    
     const matchesBedrooms = filters.bedrooms === "all" || 
                            (filters.bedrooms === "4" ? apt.bedrooms >= 4 : apt.bedrooms === parseInt(filters.bedrooms));
     
-    return matchesSearch && matchesPrice && matchesBedrooms;
+    const matchesGuests = !filters.guests || (apt.max_guests || 2) >= filters.guests;
+    
+    const matchesAmenities = filters.amenities.length === 0 || 
+                            filters.amenities.every(amenity => apt.amenities?.includes(amenity));
+    
+    return matchesSearch && matchesCity && matchesPrice && matchesBedrooms && matchesGuests && matchesAmenities;
   });
 
   return (
@@ -61,7 +80,7 @@ export default function Apartments() {
           <div className="relative max-w-2xl">
             <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
             <Input
-              placeholder="Поиск по названию или описанию..."
+              placeholder="Поиск по названию, описанию или адресу..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-12 h-14 bg-white/90 backdrop-blur-sm border-0 shadow-lg text-base"
@@ -72,7 +91,7 @@ export default function Apartments() {
         <div className="flex flex-col lg:flex-row gap-8">
           <div className="lg:w-80 flex-shrink-0">
             <div className="sticky top-4">
-              <ApartmentFilters filters={filters} onFilterChange={setFilters} />
+              <ApartmentFilters filters={filters} onFilterChange={setFilters} cities={cities} />
             </div>
           </div>
 
@@ -100,19 +119,24 @@ export default function Apartments() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <AnimatePresence>
-                  {filteredApartments.map((apartment, index) => (
-                    <motion.div
-                      key={apartment.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                    >
-                      <ApartmentCard apartment={apartment} />
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
+              <div>
+                <div className="mb-4 text-sm text-slate-600">
+                  Найдено квартир: {filteredApartments.length}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <AnimatePresence>
+                    {filteredApartments.map((apartment, index) => (
+                      <motion.div
+                        key={apartment.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                      >
+                        <ApartmentCard apartment={apartment} />
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </div>
               </div>
             )}
           </div>

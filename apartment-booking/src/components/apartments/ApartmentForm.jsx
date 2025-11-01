@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ export default function ApartmentForm({ onSuccess, onCancel }) {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
+    city: "", // Added city field
     address: "",
     price_per_night: "",
     bedrooms: "",
@@ -105,17 +107,30 @@ export default function ApartmentForm({ onSuccess, onCancel }) {
             />
           </div>
 
-          <div>
-            <Label htmlFor="address" className="font-semibold">Адрес</Label>
-            <div className="relative mt-2">
-              <MapPin className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="city" className="font-semibold">Город *</Label>
               <Input
-                id="address"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                placeholder="Москва, улица Пушкина, 10"
-                className="pl-10"
+                id="city"
+                value={formData.city}
+                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                placeholder="Москва"
+                className="mt-2"
+                required
               />
+            </div>
+            <div>
+              <Label htmlFor="address" className="font-semibold">Адрес</Label>
+              <div className="relative mt-2">
+                <MapPin className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+                <Input
+                  id="address"
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  placeholder="улица Пушкина, 10" // Updated placeholder
+                  className="pl-10"
+                />
+              </div>
             </div>
           </div>
         </CardContent>
