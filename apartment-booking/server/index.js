@@ -6,6 +6,8 @@ import { initDatabase } from './database/db.js';
 import apartmentsRouter from './routes/apartments.js';
 import bookingsRouter from './routes/bookings.js';
 import usersRouter from './routes/users.js';
+import reviewsRouter from './routes/reviews.js';
+import authRouter from './routes/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,6 +31,10 @@ app.use('/api/apartments', apartmentsRouter);
 app.use('/api/bookings', bookingsRouter);
 // Все запросы к /api/users будут обрабатываться usersRouter
 app.use('/api/users', usersRouter);
+// Все запросы к /api/reviews будут обрабатываться reviewsRouter
+app.use('/api/reviews', reviewsRouter);
+// Все запросы к /api/auth будут обрабатываться authRouter
+app.use('/api/auth', authRouter);
 
 // Простой тестовый маршрут для проверки работы сервера
 app.get('/api/health', (req, res) => {

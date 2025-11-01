@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,10 +24,16 @@ import { motion, AnimatePresence } from "framer-motion";
 export default function Moderation() {
   const [activeTab, setActiveTab] = useState("apartments");
   const queryClient = useQueryClient();
+  const { currentUserEmail } = useAuth();
 
-  const { data: currentUser } = useQuery({
-    queryKey: ['currentUser'],
-    queryFn: () => base44.auth.me(),
+  // Получаем данные текущего пользователя
+  const { data: currentUser, isLoading: userLoading } = useQuery({
+    queryKey: ['currentUser', currentUserEmail],
+    queryFn: async () => {
+      if (!currentUserEmail) return null;
+      return await base44.auth.me(currentUserEmail);
+    },
+    enabled: !!currentUserEmail,
   });
 
   const { data: apartments, isLoading: apartmentsLoading } = useQuery({
@@ -49,10 +56,7 @@ export default function Moderation() {
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: ({ email, data }) => {
-      const user = users.find(u => u.email === email);
-      return base44.entities.User.update(user.id, data);
-    },
+    mutationFn: ({ id, data }) => base44.entities.User.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
     },
@@ -71,11 +75,24 @@ export default function Moderation() {
 
   const handleUserAction = (user, blocked) => {
     updateUserMutation.mutate({
-      email: user.email,
-      data: { is_blocked: blocked }
+      id: user.id,
+      data: { is_blocked: blocked ? 1 : 0 }
     });
   };
 
+  // Показываем загрузку пока проверяем пользователя
+  if (userLoading) {
+    return (
+      <div className="min-h-screen p-4 md:p-8 flex items-center justify-center">
+        <div className="text-center">
+          <Skeleton className="h-12 w-64 mx-auto mb-4" />
+          <Skeleton className="h-8 w-48 mx-auto" />
+        </div>
+      </div>
+    );
+  }
+
+  // Проверяем права доступа только после загрузки данных пользователя
   if (!currentUser || currentUser.role !== 'admin') {
     return (
       <div className="min-h-screen p-4 md:p-8 flex items-center justify-center">
@@ -83,6 +100,10 @@ export default function Moderation() {
           <AlertCircle className="h-4 w-4 text-red-600" />
           <AlertDescription className="text-red-800">
             У вас нет доступа к этой странице. Требуются права администратора.
+            <div className="mt-2 text-sm">
+              <p>Текущий пользователь: {currentUser?.email || 'не определен'}</p>
+              <p>Роль: {currentUser?.role || 'не определена'}</p>
+            </div>
           </AlertDescription>
         </Alert>
       </div>
@@ -150,8 +171,13 @@ export default function Moderation() {
                             <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-lg">
                               <div className="relative h-48 overflow-hidden rounded-t-xl">
                                 <img
-                                  src={apt.image_url || "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800"}
+                                  src={apt.image_url || apt.image_filename 
+                                    ? `/images/apartments/${apt.image_filename}` 
+                                    : "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800"}
                                   alt={apt.title}
+                                  onError={(e) => {
+                                    e.target.src = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800";
+                                  }}
                                   className="w-full h-full object-cover"
                                 />
                                 <Badge className="absolute top-3 right-3 bg-amber-500 text-white border-0">
@@ -220,8 +246,13 @@ export default function Moderation() {
                         <Card key={apt.id} className="bg-white/90 backdrop-blur-sm border-0 shadow-md">
                           <div className="relative h-32 overflow-hidden rounded-t-xl">
                             <img
-                              src={apt.image_url || "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800"}
+                              src={apt.image_url || apt.image_filename 
+                                ? `/images/apartments/${apt.image_filename}` 
+                                : "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800"}
                               alt={apt.title}
+                              onError={(e) => {
+                                e.target.src = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800";
+                              }}
                               className="w-full h-full object-cover"
                             />
                             <Badge className="absolute top-2 right-2 bg-green-500 text-white border-0 text-xs">
@@ -258,7 +289,11 @@ export default function Moderation() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
                           <div className="w-12 h-12 bg-gradient-to-br from-indigo-400 to-indigo-600 rounded-full flex items-center justify-center">
-                            <User className="w-6 h-6 text-white" />
+                            {user.avatar ? (
+                              <img src={user.avatar} alt={user.full_name} className="w-full h-full rounded-full object-cover" />
+                            ) : (
+                              <User className="w-6 h-6 text-white" />
+                            )}
                           </div>
                           <div>
                             <p className="font-semibold text-slate-900">{user.full_name}</p>

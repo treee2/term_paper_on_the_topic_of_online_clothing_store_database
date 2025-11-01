@@ -34,88 +34,140 @@
 
 // export default App
 
-
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
+import Login from './pages/Login';
 import Apartments from './pages/Apartments';
 import ApartmentDetails from './pages/ApartmentDetails';
 import MyBookings from './pages/MyBookings';
 import AddApartment from './pages/AddApartment';
 import Profile from './pages/Profile';
+import Moderation from './pages/Moderation';
 
-// Создаём клиент для TanStack Query
-// Он будет управлять загрузкой и кэшированием данных
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      refetchOnWindowFocus: false, // Не перезагружать данные при возврате на вкладку
-      retry: 1, // Повторять запрос только один раз при ошибке
+      refetchOnWindowFocus: false,
+      retry: 1,
     },
   },
 });
 
+// Компонент для защиты маршрутов - проверяет авторизацию
+function ProtectedRoute({ children }) {
+  const { isAuthenticated } = useAuth();
+  
+  // Если пользователь не авторизован, перенаправляем на страницу входа
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  
+  return children;
+}
+
+// Компонент с маршрутами приложения
+function AppRoutes() {
+  const { isAuthenticated } = useAuth();
+  
+  return (
+    <Routes>
+      {/* Страница входа доступна только неавторизованным пользователям */}
+      <Route 
+        path="/login" 
+        element={
+          isAuthenticated ? <Navigate to="/apartments" replace /> : <Login />
+        } 
+      />
+      
+      {/* Главная страница перенаправляет на каталог или на вход */}
+      <Route 
+        path="/" 
+        element={
+          <Navigate to={isAuthenticated ? "/apartments" : "/login"} replace />
+        } 
+      />
+      
+      {/* Защищенные маршруты - доступны только авторизованным пользователям */}
+      <Route
+        path="/apartments"
+        element={
+          <ProtectedRoute>
+            <Layout currentPageName="Apartments">
+              <Apartments />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      
+      <Route
+        path="/apartmentdetails"
+        element={
+          <ProtectedRoute>
+            <Layout currentPageName="ApartmentDetails">
+              <ApartmentDetails />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      
+      <Route
+        path="/mybookings"
+        element={
+          <ProtectedRoute>
+            <Layout currentPageName="MyBookings">
+              <MyBookings />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/addapartment"
+        element={
+          <ProtectedRoute>
+            <Layout currentPageName="AddApartment">
+              <AddApartment />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <Layout currentPageName="Profile">
+              <Profile />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      
+      <Route
+        path="/moderation"
+        element={
+          <ProtectedRoute>
+            <Layout currentPageName="Moderation">
+              <Moderation />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+    </Routes>
+  );
+}
+
 function App() {
   return (
-    // Оборачиваем всё приложение в провайдер для работы с запросами
     <QueryClientProvider client={queryClient}>
-      {/* Настраиваем маршрутизацию */}
-      <BrowserRouter>
-        <Routes>
-          {/* Главная страница перенаправляет на каталог квартир */}
-          <Route path="/" element={<Navigate to="/apartments" replace />} />
-          
-          {/* Страница каталога квартир */}
-          <Route
-            path="/apartments"
-            element={
-              <Layout currentPageName="Apartments">
-                <Apartments />
-              </Layout>
-            }
-          />
-          
-          {/* Страница деталей квартиры */}
-          <Route
-            path="/apartmentdetails"
-            element={
-              <Layout currentPageName="ApartmentDetails">
-                <ApartmentDetails />
-              </Layout>
-            }
-          />
-          
-          {/* Страница с бронированиями пользователя */}
-          <Route
-            path="/mybookings"
-            element={
-              <Layout currentPageName="MyBookings">
-                <MyBookings />
-              </Layout>
-            }
-          />
-
-          {/* Страница добавления квартиры */}
-          <Route
-            path="/addapartment"
-            element={
-              <Layout currentPageName="AddApartment">
-                <AddApartment />
-              </Layout>
-            }
-          />
-          {/* Страница профиля пользователя */}
-          <Route
-            path="/profile"
-            element={
-              <Layout currentPageName="Profile">
-                <Profile />
-              </Layout>
-            }
-          />
-        </Routes>
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

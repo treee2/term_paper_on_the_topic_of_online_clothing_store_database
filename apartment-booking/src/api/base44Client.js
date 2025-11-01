@@ -1,8 +1,8 @@
 // Базовый URL для API (сервер работает на порту 3001)
+// Базовый URL для API
 const API_BASE_URL = 'http://localhost:3001/api';
 
 // Вспомогательная функция для выполнения запросов
-// Эта функция обрабатывает все HTTP запросы к серверу
 async function fetchAPI(endpoint, options = {}) {
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -13,7 +13,6 @@ async function fetchAPI(endpoint, options = {}) {
       ...options,
     });
 
-    // Если сервер вернул ошибку, выбрасываем исключение
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Ошибка при выполнении запроса');
@@ -26,30 +25,21 @@ async function fetchAPI(endpoint, options = {}) {
   }
 }
 
-// Экспортируем объект для работы с API
-// Этот объект содержит все методы для взаимодействия с сервером
 export const base44 = {
-  // Методы для работы с сущностями (квартиры, бронирования)
   entities: {
     Apartment: {
-      // Получить список всех квартир
-      // sortOrder - параметр для сортировки (пока не используется на бэкенде)
       list: async (sortOrder) => {
         return await fetchAPI('/apartments');
       },
       
-      // Найти квартиры по фильтру
-      // Если передан id, вернет конкретную квартиру
       filter: async (params) => {
         if (params.id) {
           const apartment = await fetchAPI(`/apartments/${params.id}`);
-          return [apartment]; // Возвращаем массив для совместимости
+          return [apartment];
         }
         return await fetchAPI('/apartments');
       },
       
-      // Создать новую квартиру
-      // apartmentData - объект с данными квартиры
       create: async (apartmentData) => {
         return await fetchAPI('/apartments', {
           method: 'POST',
@@ -57,7 +47,6 @@ export const base44 = {
         });
       },
       
-      // Обновить существующую квартиру
       update: async (id, apartmentData) => {
         return await fetchAPI(`/apartments/${id}`, {
           method: 'PUT',
@@ -65,7 +54,6 @@ export const base44 = {
         });
       },
       
-      // Удалить квартиру
       delete: async (id) => {
         return await fetchAPI(`/apartments/${id}`, {
           method: 'DELETE',
@@ -74,54 +62,108 @@ export const base44 = {
     },
     
     Booking: {
-      // Получить список всех бронирований
       list: async (sortOrder) => {
         return await fetchAPI('/bookings');
       },
       
-      // Создать новое бронирование
+      filter: async (params) => {
+        const bookings = await fetchAPI('/bookings');
+        if (params.created_by) {
+          return bookings.filter(b => b.created_by === params.created_by);
+        }
+        return bookings;
+      },
+      
       create: async (bookingData) => {
         return await fetchAPI('/bookings', {
           method: 'POST',
           body: JSON.stringify(bookingData),
         });
+      },
+      
+      update: async (id, bookingData) => {
+        return await fetchAPI(`/bookings/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(bookingData),
+        });
+      }
+    },
+    
+    Review: {
+      list: async (sortOrder) => {
+        return await fetchAPI('/reviews');
+      },
+      
+      filter: async (params) => {
+        const reviews = await fetchAPI('/reviews');
+        if (params.apartment_id) {
+          return reviews.filter(r => r.apartment_id === params.apartment_id);
+        }
+        if (params.booking_id) {
+          return reviews.filter(r => r.booking_id === params.booking_id);
+        }
+        return reviews;
+      },
+      
+      create: async (reviewData) => {
+        return await fetchAPI('/reviews', {
+          method: 'POST',
+          body: JSON.stringify(reviewData),
+        });
+      }
+    },
+    
+    User: {
+      list: async (sortOrder) => {
+        return await fetchAPI('/users');
+      },
+      
+      filter: async (params) => {
+        const users = await fetchAPI('/users');
+        if (params.email) {
+          return users.filter(u => u.email === params.email);
+        }
+        return users;
+      },
+      
+      update: async (id, userData) => {
+        return await fetchAPI(`/users/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(userData),
+        });
       }
     }
   },
   
-  // Методы для работы с аутентификацией и профилем пользователя
   auth: {
-    // Получить информацию о текущем пользователе
-    // В реальном приложении это бы требовало аутентификации
-    me: async () => {
-      return await fetchAPI('/users/me');
+    // Вход в систему
+    login: async (login, password) => {
+      return await fetchAPI('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ login, password }),
+      });
+    },
+    
+    // Получить данные текущего пользователя по email
+    me: async (email) => {
+      if (!email) {
+        throw new Error('Email не указан');
+      }
+      return await fetchAPI(`/users/me?email=${encodeURIComponent(email)}`);
     },
     
     // Обновить профиль текущего пользователя
-    // profileData - объект с новыми данными профиля
     updateMe: async (profileData) => {
       return await fetchAPI('/users/me', {
         method: 'PUT',
         body: JSON.stringify(profileData),
       });
     },
-    
-    // Заглушка для выхода из системы
-    // В реальном приложении это бы удаляло токен аутентификации
-    logout: () => {
-      console.log('Выход из системы');
-      // Здесь можно добавить логику очистки токенов
-    }
   },
   
-  // Методы для интеграций (например, загрузка файлов)
   integrations: {
     Core: {
-      // Заглушка для загрузки файлов
-      // В реальном приложении это бы загружало файл на сервер
       UploadFile: async ({ file }) => {
-        // Для демонстрации просто возвращаем временный URL
-        // В реальном приложении здесь был бы запрос на сервер
         return new Promise((resolve) => {
           const reader = new FileReader();
           reader.onloadend = () => {

@@ -1,8 +1,8 @@
-
 import React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { Home, Calendar, User, Building2, Plus, LogOut, Settings } from "lucide-react";
 import {
@@ -51,20 +51,33 @@ const navigationItems = [
 
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { currentUserEmail, logout } = useAuth();
 
-  const { data: user } = useQuery({
-    queryKey: ['currentUser'],
-    queryFn: async () => {
-      try {
-        return await base44.auth.me();
-      } catch (error) {
-        return null;
-      }
-    },
-  });
+  // Получаем данные текущего пользователя
+// В компоненте Layout добавьте console.log после useQuery
+const { data: user } = useQuery({
+  queryKey: ['currentUser', currentUserEmail],
+  queryFn: async () => {
+    if (!currentUserEmail) return null;
+    try {
+      const userData = await base44.auth.me(currentUserEmail);
+      console.log('Loaded user data:', userData); // Отладочная информация
+      return userData;
+    } catch (error) {
+      console.error('Ошибка при получении пользователя:', error);
+      return null;
+    }
+  },
+  enabled: !!currentUserEmail,
+});
 
+  
+
+  // Обработчик выхода из системы
   const handleLogout = () => {
-    base44.auth.logout();
+    logout();
+    navigate(createPageUrl("Login"));
   };
 
   const isAdmin = user?.role === 'admin';
@@ -138,14 +151,18 @@ export default function Layout({ children, currentPageName }) {
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-3 w-full hover:bg-slate-50 p-2 rounded-lg transition-colors duration-200">
                   <div className="w-10 h-10 bg-gradient-to-br from-amber-400 to-amber-500 rounded-full flex items-center justify-center shadow-md">
-                    <User className="w-5 h-5 text-white" />
+                    {user?.avatar ? (
+                      <img src={user.avatar} alt={user.full_name} className="w-full h-full rounded-full object-cover" />
+                    ) : (
+                      <User className="w-5 h-5 text-white" />
+                    )}
                   </div>
                   <div className="flex-1 min-w-0 text-left">
                     <p className="font-semibold text-slate-900 text-sm truncate">
-                      {user?.full_name || 'Гость'}
+                      {user?.full_name || 'Загрузка...'}
                     </p>
                     <p className="text-xs text-slate-500 truncate">
-                      {user?.email || 'Добро пожаловать'}
+                      {user?.email || ''}
                     </p>
                   </div>
                 </button>
